@@ -1,3 +1,13 @@
+## 2.7.6 (2026-12-01)
+
+### New
+
+- 成交记录查询新增类型化请求类 `OrderTransactionsRequest`，支持 `sinceDate` / `toDate`（`yyyyMMdd`）日期过滤，响应直接解析为强类型对象
+
+### 兼容性
+
+- `OrderTransactionsRequest` 的 `startDate` / `endDate` 已废弃（服务端不再按时间戳过滤），请改用 `sinceDate` / `toDate`；既有写法不受影响
+
 ## 2.7.5 (2026-11-26)
 
 ### New
