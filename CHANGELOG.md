@@ -1,3 +1,15 @@
+## 2.7.6 (Unreleased)
+
+### New
+
+- 新增成交记录查询类型化请求类 `OrderTransactionsRequest`，配套 `OrderTransactionsModel`、`OrderTransactionsResponse`、`OrderTransactionsPageItem`、`OrderTransactionsItem`，响应直接解析为强类型对象，通过 `getItem().getItems()` 与 `getItem().getNextPageToken()` 访问分页结果
+- `OrderTransactionsRequest` 新增日期过滤参数 `sinceDate(String)` / `toDate(String)`（`yyyyMMdd`）
+
+### 兼容性
+
+- `OrderTransactionsRequest` 的 `startDate(Long)` / `endDate(Long)` 标记为废弃：服务端不再按毫秒时间戳过滤成交记录，仅为兼容保留，请改用 `sinceDate` / `toDate`
+- 通过 `TigerHttpRequest(MethodName.ORDER_TRANSACTIONS)` + `AccountParamBuilder` 的既有写法不受影响
+
 ## 2.7.5 (2026-11-26)
 
 ### New

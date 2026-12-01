@@ -137,6 +137,7 @@ public class AccountParamBuilder {
     return this;
   }
 
+  /** For order_transactions the server no longer filters by start_date; use sinceDate instead. Order list queries still support it. */
   public AccountParamBuilder startDate(Long timestamp) {
     if (timestamp != null && timestamp > 0) {
       paramMap.put("start_date", timestamp);
@@ -144,6 +145,7 @@ public class AccountParamBuilder {
     return this;
   }
 
+  /** For order_transactions the server no longer filters by start_date; use sinceDate instead. Order list queries still support it. */
   public AccountParamBuilder startDate(String startDate) {
     return setTime("start_date", startDate, ClientConfig.DEFAULT_CONFIG.getDefaultTimeZone());
   }
@@ -152,10 +154,12 @@ public class AccountParamBuilder {
     return setDate("since_date", sinceDate);
   }
 
+  /** For order_transactions the server no longer filters by start_date; use sinceDate instead. Order list queries still support it. */
   public AccountParamBuilder startDate(String startDate, TimeZoneId zoneId) {
     return setTime("start_date", startDate, zoneId);
   }
 
+  /** For order_transactions the server no longer filters by end_date; use toDate instead. Order list queries still support it. */
   public AccountParamBuilder endDate(Long timestamp) {
     if (timestamp != null && timestamp > 0) {
       paramMap.put("end_date", timestamp);
@@ -163,10 +167,12 @@ public class AccountParamBuilder {
     return this;
   }
 
+  /** For order_transactions the server no longer filters by end_date; use toDate instead. Order list queries still support it. */
   public AccountParamBuilder endDate(String endDate) {
     return setTime("end_date", endDate, ClientConfig.DEFAULT_CONFIG.getDefaultTimeZone());
   }
 
+  /** For order_transactions the server no longer filters by end_date; use toDate instead. Order list queries still support it. */
   public AccountParamBuilder endDate(String endDate, TimeZoneId zoneId) {
     return setTime("end_date", endDate, zoneId);
   }
