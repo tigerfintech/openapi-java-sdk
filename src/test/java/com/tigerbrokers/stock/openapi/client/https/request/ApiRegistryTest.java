@@ -54,7 +54,6 @@ public class ApiRegistryTest {
       "INDUSTRY_STOCKS",
       "MODIFY_ORDER",
       "ORDER_NO",
-      "ORDER_TRANSACTIONS",
       "STOCK_DETAIL",
       "STOCK_INDUSTRY"
   ));

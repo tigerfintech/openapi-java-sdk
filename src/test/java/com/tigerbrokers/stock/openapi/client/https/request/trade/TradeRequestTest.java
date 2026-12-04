@@ -5,6 +5,7 @@ import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.AggregateA
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.DepositWithdrawModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.EstimateTradableQuantityModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.ForexTradeOrderModel;
+import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OrderTransactionsModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OptionExerciseCheckModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OptionExerciseRecordModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.PrimeAnalyticsAssetModel;
@@ -17,6 +18,7 @@ import com.tigerbrokers.stock.openapi.client.https.response.trade.DepositWithdra
 import com.tigerbrokers.stock.openapi.client.https.response.trade.EstimateTradableQuantityResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.ForexTradeOrderResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.FundDetailsResponse;
+import com.tigerbrokers.stock.openapi.client.https.response.trade.OrderTransactionsResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.OptionExerciseCancelResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.OptionExerciseCheckResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.OptionExercisePositionResponse;
@@ -454,5 +456,44 @@ public class TradeRequestTest {
     req4.startDate((Long) null).endDate((Long) null);
     Assert.assertNull(((PrimeAnalyticsAssetModel)req4.getApiModel()).getStartDate());
     Assert.assertNull(((PrimeAnalyticsAssetModel)req4.getApiModel()).getEndDate());
+  }
+
+  @Test public void testOrderTransactionsRequest_builders() {
+    OrderTransactionsRequest req = OrderTransactionsRequest.buildRequest(ACCOUNT, "sk");
+    Assert.assertNotNull(req.getApiModel());
+    Assert.assertEquals(MethodName.ORDER_TRANSACTIONS, req.getApiMethodName());
+    Assert.assertEquals(OrderTransactionsResponse.class, req.getResponseClass());
+    req.orderId(24637316162520064L).symbol("AAPL").secType(SecType.STK).limit(30)
+        .sinceDate("20211115").toDate("20211116").pageToken("tok");
+    OrderTransactionsModel model = (OrderTransactionsModel) req.getApiModel();
+    Assert.assertEquals(Long.valueOf(24637316162520064L), model.getOrderId());
+    Assert.assertEquals("AAPL", model.getSymbol());
+    Assert.assertEquals("STK", model.getSecType());
+    Assert.assertEquals(Integer.valueOf(30), model.getLimit());
+    Assert.assertEquals("20211115", model.getSinceDate());
+    Assert.assertEquals("20211116", model.getToDate());
+    Assert.assertEquals("tok", model.getPageToken());
+    // wire names: snake_case date params, unset fields omitted
+    String biz = JSON.toJSONString(req.getApiModel());
+    Assert.assertTrue(biz.contains("\"order_id\":24637316162520064"));
+    Assert.assertTrue(biz.contains("\"sec_type\":\"STK\""));
+    Assert.assertTrue(biz.contains("\"page_token\":\"tok\""));
+    Assert.assertTrue(biz.contains("\"since_date\":\"20211115\""));
+    Assert.assertTrue(biz.contains("\"to_date\":\"20211116\""));
+    Assert.assertFalse(biz.contains("secType"));
+    Assert.assertFalse(biz.contains("start_date"));
+    Assert.assertFalse(biz.contains("end_date"));
+  }
+
+  @SuppressWarnings("deprecation")
+  @Test public void testOrderTransactionsRequest_deprecated_dates() {
+    OrderTransactionsRequest req = OrderTransactionsRequest.buildRequest(ACCOUNT)
+        .startDate(1636986870000L).endDate(1637073270000L);
+    OrderTransactionsModel model = (OrderTransactionsModel) req.getApiModel();
+    Assert.assertEquals(Long.valueOf(1636986870000L), model.getStartDate());
+    Assert.assertEquals(Long.valueOf(1637073270000L), model.getEndDate());
+    String biz = JSON.toJSONString(req.getApiModel());
+    Assert.assertTrue(biz.contains("\"start_date\":1636986870000"));
+    Assert.assertTrue(biz.contains("\"end_date\":1637073270000"));
   }
 }
