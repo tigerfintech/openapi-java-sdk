@@ -40,6 +40,14 @@ public class QuoteRealTimeQuoteRequest extends TigerCommonRequest implements Tig
     return request;
   }
 
+  public QuoteRealTimeQuoteRequest withIncludeOvernight(Boolean includeOvernight) {
+    if (getApiModel() == null) {
+      setApiModel(new QuoteSymbolModel());
+    }
+    ((QuoteSymbolModel) getApiModel()).setIncludeOvernight(includeOvernight);
+    return this;
+  }
+
   public QuoteRealTimeQuoteRequest withSecType(SecType secType) {
     if (secType != null) {
       ((QuoteSymbolModel)getApiModel()).setSecType(secType.name());

@@ -1,14 +1,23 @@
 package com.tigerbrokers.stock.openapi.client.https;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.serializer.SerializerFeature;
 import com.tigerbrokers.stock.openapi.client.https.client.TigerHttpClient;
+import com.tigerbrokers.stock.openapi.client.https.domain.quote.item.OvernightTrading;
+import com.tigerbrokers.stock.openapi.client.https.domain.quote.item.QuoteOvernight;
+import com.tigerbrokers.stock.openapi.client.https.domain.quote.item.RealTimeQuoteItem;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteKlineRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteMarketRequest;
+import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteOvernightRequest;
+import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteRealTimeQuoteRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteStockTradeRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteSymbolNameRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteSymbolRequest;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteKlineResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteMarketResponse;
+import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteOvernightResponse;
+import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteRealTimeQuoteResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteStockTradeResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteSymbolNameResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteSymbolResponse;
@@ -58,6 +67,108 @@ public class QuoteApiLogicTest {
   }
 
   // ---------- 行情接口逐个覆盖 ----------
+
+  @Test
+  public void testRealTimeQuoteWithOvernightTrading() {
+    String rawData = "[{\"symbol\":\"AAPL\",\"latestPrice\":150.0,"
+        + "\"askPrice\":152.6,\"askSize\":20,\"bidPrice\":152.4,\"bidSize\":30,"
+        + "\"hourTrading\":{\"tag\":\"after hours\",\"latestPrice\":151.0},"
+        + "\"overnightTrading\":{\"symbol\":\"AAPL\",\"latestPrice\":152.5,"
+        + "\"preClose\":150.0,\"volume\":1000,\"amount\":152500.5,"
+        + "\"change\":2.5,\"changeRate\":0.0167,\"amplitude\":0.02,"
+        + "\"timestamp\":1700000000000,\"tradingStatus\":0}}]";
+    mockResponse(JSON.parse(rawData));
+
+    QuoteRealTimeQuoteResponse response = client.execute(
+        QuoteRealTimeQuoteRequest.newRequest(Collections.singletonList("AAPL"), true).withIncludeOvernight(true));
+    Assert.assertEquals(0, response.getCode());
+    Assert.assertEquals(1, response.getRealTimeQuoteItems().size());
+    RealTimeQuoteItem quote = response.getRealTimeQuoteItems().get(0);
+    Assert.assertEquals(150.0, quote.getLatestPrice(), 0.001);
+    Assert.assertEquals(151.0, quote.getHourTrading().getLatestPrice(), 0.001);
+    Assert.assertEquals(152.6, quote.getAskPrice(), 0.001);
+    Assert.assertEquals(Long.valueOf(20), quote.getAskSize());
+    Assert.assertEquals(152.4, quote.getBidPrice(), 0.001);
+    Assert.assertEquals(Long.valueOf(30), quote.getBidSize());
+
+    OvernightTrading overnight = quote.getOvernightTrading();
+    Assert.assertNotNull(overnight);
+    Assert.assertEquals("AAPL", quote.getSymbol());
+    Assert.assertEquals(152.5, overnight.getLatestPrice(), 0.001);
+    Assert.assertEquals(150.0, overnight.getPreClose(), 0.001);
+    Assert.assertEquals(Long.valueOf(1000), overnight.getVolume());
+    Assert.assertEquals(152500.5, overnight.getAmount(), 0.001);
+    Assert.assertEquals(2.5, overnight.getChange(), 0.001);
+    Assert.assertEquals(0.0167, overnight.getChangeRate(), 0.0001);
+    Assert.assertEquals(0.02, overnight.getAmplitude(), 0.0001);
+    Assert.assertEquals(Long.valueOf(1700000000000L), overnight.getTimestamp());
+    Assert.assertEquals(Integer.valueOf(0), overnight.getTradingStatus());
+
+    JSONObject serialized = JSON.parseObject(JSON.toJSONString(quote, SerializerFeature.WriteMapNullValue));
+    JSONObject overnightSnapshot = serialized.getJSONObject("overnightTrading");
+    for (String field : Arrays.asList("symbol", "askPrice", "askSize", "bidPrice", "bidSize")) {
+      Assert.assertTrue(serialized.containsKey(field));
+      Assert.assertFalse(overnightSnapshot.containsKey(field));
+    }
+  }
+
+  @Test
+  public void testQuoteOvernightStillIncludesBidAskFields() {
+    String rawData = "[{\"symbol\":\"AAPL\",\"latestPrice\":152.5,"
+        + "\"askPrice\":152.6,\"askSize\":20,\"bidPrice\":152.4,\"bidSize\":30}]";
+    mockResponse(JSON.parse(rawData));
+
+    QuoteOvernightResponse response = client.execute(
+        QuoteOvernightRequest.newRequest(Collections.singletonList("AAPL")));
+    Assert.assertEquals(0, response.getCode());
+    QuoteOvernight quote = response.getData().get(0);
+    Assert.assertEquals("AAPL", quote.getSymbol());
+    Assert.assertEquals(152.5, quote.getLatestPrice(), 0.001);
+    Assert.assertEquals(152.6, quote.getAskPrice(), 0.001);
+    Assert.assertEquals(Long.valueOf(20), quote.getAskSize());
+    Assert.assertEquals(152.4, quote.getBidPrice(), 0.001);
+    Assert.assertEquals(Long.valueOf(30), quote.getBidSize());
+  }
+
+  @Test
+  public void testRealTimeQuoteOvernightParameterSerialization() {
+    QuoteRealTimeQuoteRequest request = QuoteRealTimeQuoteRequest.newRequest(Collections.singletonList("AAPL"), true);
+    JSONObject defaultParams = JSON.parseObject(JSON.toJSONString(request.getApiModel()));
+    Assert.assertFalse(defaultParams.containsKey("include_overnight"));
+    Assert.assertTrue(defaultParams.getBooleanValue("include_hour_trading"));
+
+    for (Boolean includeOvernight : Arrays.asList(true, false, null)) {
+      Assert.assertSame(request, request.withIncludeOvernight(includeOvernight));
+      JSONObject params = JSON.parseObject(JSON.toJSONString(request.getApiModel()));
+      Assert.assertFalse(params.containsKey("includeOvernight"));
+      Assert.assertEquals(includeOvernight, params.getBoolean("include_overnight"));
+      Assert.assertEquals(includeOvernight != null, params.containsKey("include_overnight"));
+      Assert.assertTrue(params.getBooleanValue("include_hour_trading"));
+    }
+
+    QuoteRealTimeQuoteRequest direct = new QuoteRealTimeQuoteRequest().withIncludeOvernight(true);
+    JSONObject directParams = JSON.parseObject(JSON.toJSONString(direct.getApiModel()));
+    Assert.assertTrue(directParams.getBooleanValue("include_overnight"));
+  }
+
+  @Test
+  public void testRealTimeQuoteWithoutOvernightTrading() {
+    for (String overnightField : Arrays.asList("", ",\"overnightTrading\":null")) {
+      String rawData = "[{\"symbol\":\"AAPL\",\"latestPrice\":150.0,"
+          + "\"hourTrading\":{\"tag\":\"after hours\",\"latestPrice\":151.0}"
+          + overnightField + "}]";
+      mockResponse(JSON.parse(rawData));
+
+      QuoteRealTimeQuoteResponse response = client.execute(
+          QuoteRealTimeQuoteRequest.newRequest(Collections.singletonList("AAPL"), true));
+      Assert.assertEquals(0, response.getCode());
+      RealTimeQuoteItem quote = response.getRealTimeQuoteItems().get(0);
+      Assert.assertEquals("AAPL", quote.getSymbol());
+      Assert.assertEquals(150.0, quote.getLatestPrice(), 0.001);
+      Assert.assertEquals(151.0, quote.getHourTrading().getLatestPrice(), 0.001);
+      Assert.assertNull(quote.getOvernightTrading());
+    }
+  }
 
   @Test
   public void testGetMarketState() {

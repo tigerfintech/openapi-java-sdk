@@ -102,6 +102,8 @@ public class RealTimeQuoteItem extends ApiModel {
 
   private HourTrading hourTrading;
 
+  private OvernightTrading overnightTrading;
+
   public String getSymbol() {
     return symbol;
   }
@@ -262,6 +264,14 @@ public class RealTimeQuoteItem extends ApiModel {
     this.hourTrading = hourTrading;
   }
 
+  public OvernightTrading getOvernightTrading() {
+    return overnightTrading;
+  }
+
+  public void setOvernightTrading(OvernightTrading overnightTrading) {
+    this.overnightTrading = overnightTrading;
+  }
+
   @Override
   public String toString() {
     return "RealTimeQuoteItem{" +
@@ -285,6 +295,7 @@ public class RealTimeQuoteItem extends ApiModel {
         ", changeRate=" + changeRate +
         ", amplitude=" + amplitude +
         ", hourTrading=" + hourTrading +
+        ", overnightTrading=" + overnightTrading +
         '}';
   }
 }

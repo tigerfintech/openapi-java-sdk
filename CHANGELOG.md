@@ -1,3 +1,14 @@
+## 2.7.7 (2026-12-04)
+
+### New
+
+- 实时行情查询新增 `QuoteRealTimeQuoteRequest.withIncludeOvernight(Boolean)`，通过 `include_overnight=true` 获取美股夜盘数据。
+- `RealTimeQuoteItem` 新增 `overnightTrading` 字段，使用独立的 `OvernightTrading` 类型提供夜盘成交快照；无夜盘数据时为 `null`。股票代码及买卖盘信息通过外层 `RealTimeQuoteItem` 获取。
+
+### 兼容性
+
+- `include_overnight` 默认不传递；`null` 不发送该参数，`false` 关闭夜盘数据，与 `include_hour_trading` 独立。
+
 ## 2.7.6 (2026-12-01)
 
 ### New
