@@ -17,6 +17,8 @@ public class QuoteSymbolModel extends ApiModel {
   private List<String> symbols;
   @JSONField(name = "include_hour_trading")
   private Boolean includeHourTrading;
+  @JSONField(name = "include_overnight")
+  private Boolean includeOvernight;
   @JSONField(name = "trade_session")
   private TradeSession tradeSession;
   @JSONField(name = "sec_type")
@@ -68,6 +70,14 @@ public class QuoteSymbolModel extends ApiModel {
 
   public void setIncludeHourTrading(Boolean includeHourTrading) {
     this.includeHourTrading = includeHourTrading;
+  }
+
+  public Boolean getIncludeOvernight() {
+    return includeOvernight;
+  }
+
+  public void setIncludeOvernight(Boolean includeOvernight) {
+    this.includeOvernight = includeOvernight;
   }
 
   public TradeSession getTradeSession() {
