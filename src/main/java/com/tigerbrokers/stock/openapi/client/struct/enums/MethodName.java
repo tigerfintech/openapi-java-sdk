@@ -98,6 +98,9 @@ public enum MethodName {
   OPTION_DEPTH("option_depth", MethodType.QUOTE),
   OPTION_TIMELINE("option_timeline", MethodType.QUOTE),
   OPTION_ANALYSIS("option_analysis", MethodType.QUOTE),
+  OPTION_GEX("option_gex", MethodType.QUOTE),
+  OPTION_VOLUME_DISTRIBUTION("option_volume_distribution", MethodType.QUOTE),
+  OPTION_MAX_PAIN("option_max_pain", MethodType.QUOTE),
   ALL_HK_OPTION_SYMBOLS("all_hk_option_symbols", MethodType.QUOTE),
 
   /**
