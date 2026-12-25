@@ -4,9 +4,16 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.alibaba.fastjson.serializer.SerializerFeature;
 import com.tigerbrokers.stock.openapi.client.https.client.TigerHttpClient;
+import com.tigerbrokers.stock.openapi.client.https.domain.option.item.OptionGexItem;
+import com.tigerbrokers.stock.openapi.client.https.domain.option.item.OptionVolumeDistributionItem;
+import com.tigerbrokers.stock.openapi.client.https.domain.option.model.OptionExpiryAnalysisQuery;
+import com.tigerbrokers.stock.openapi.client.https.domain.option.model.OptionGexQuery;
 import com.tigerbrokers.stock.openapi.client.https.domain.quote.item.OvernightTrading;
 import com.tigerbrokers.stock.openapi.client.https.domain.quote.item.QuoteOvernight;
 import com.tigerbrokers.stock.openapi.client.https.domain.quote.item.RealTimeQuoteItem;
+import com.tigerbrokers.stock.openapi.client.https.request.option.OptionGexRequest;
+import com.tigerbrokers.stock.openapi.client.https.request.option.OptionMaxPainRequest;
+import com.tigerbrokers.stock.openapi.client.https.request.option.OptionVolumeDistributionRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteKlineRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteMarketRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteOvernightRequest;
@@ -14,6 +21,9 @@ import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteRealTimeQu
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteStockTradeRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteSymbolNameRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.quote.QuoteSymbolRequest;
+import com.tigerbrokers.stock.openapi.client.https.response.option.OptionGexResponse;
+import com.tigerbrokers.stock.openapi.client.https.response.option.OptionMaxPainResponse;
+import com.tigerbrokers.stock.openapi.client.https.response.option.OptionVolumeDistributionResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteKlineResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteMarketResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteOvernightResponse;
@@ -23,16 +33,19 @@ import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteSymbolNam
 import com.tigerbrokers.stock.openapi.client.https.response.quote.QuoteSymbolResponse;
 import com.tigerbrokers.stock.openapi.client.struct.enums.KType;
 import com.tigerbrokers.stock.openapi.client.struct.enums.Market;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OptionAnalysisPeriod;
 import com.tigerbrokers.stock.openapi.client.testsupport.TestClientFactory;
 import com.tigerbrokers.stock.openapi.client.testsupport.WireResponse;
 import com.tigerbrokers.stock.openapi.client.util.HttpResult;
 import com.tigerbrokers.stock.openapi.client.util.HttpUtils;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import org.junit.AfterClass;
 import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -61,12 +74,96 @@ public class QuoteApiLogicTest {
   }
 
   private void mockResponse(Object data) {
+    httpUtilsMock.clearInvocations();
     String wire = JSON.toJSONString(new WireResponse(0, "success", data));
     httpUtilsMock.when(() -> HttpUtils.postForResult(anyString(), anyString(), nullable(String.class), anyInt()))
         .thenReturn(new HttpResult(200, wire));
   }
 
   // ---------- 行情接口逐个覆盖 ----------
+
+  @Test
+  public void testOptionGex() {
+    mockResponse(JSON.parse("[{\"symbol\":\".SPX\","
+        + "\"allExpiries\":[{\"symbol\":\"SPXW\",\"expiry\":1792785600000,\"isMonth\":false,\"periodTag\":\"quarter\"}],"
+        + "\"items\":[{\"selectExpiries\":[{\"symbol\":\"SPXW\",\"expiry\":1792785600000}],\"spotGex\":-545.03,"
+        + "\"bars\":[{\"strike\":\"5800.0\",\"callGex\":120.5,\"putGex\":791.38}],"
+        + "\"curve\":[{\"strike\":\"5820.5\",\"totalGex\":-545.03}]}]},{\"symbol\":\"AAPL\"}]"));
+    OptionGexQuery query = new OptionGexQuery(".SPX");
+    query.setIncludeExpiryDates(true);
+    query.setExpiries(Collections.singletonList(new OptionGexQuery.Expiry("SPXW", 1792785600000L)));
+
+    OptionGexResponse response = client.execute(
+        OptionGexRequest.newRequest(Arrays.asList(query, new OptionGexQuery("AAPL"))).withMarket(Market.US));
+
+    assertOptionAnalyticsRequest("option_gex", "{\"market\":\"US\",\"items\":[{\"symbol\":\".SPX\","
+        + "\"include_expiry_dates\":true,\"items\":[{\"symbol\":\"SPXW\",\"expiry\":1792785600000}]},{\"symbol\":\"AAPL\"}]}");
+    Assert.assertTrue(response.isSuccess());
+    OptionGexItem result = response.getItems().get(0);
+    Assert.assertEquals(Boolean.FALSE, result.getAllExpiries().get(0).getIsMonth());
+    Assert.assertEquals("quarter", result.getAllExpiries().get(0).getPeriodTag());
+    OptionGexItem.Aggregate aggregate = result.getItems().get(0);
+    Assert.assertEquals(Long.valueOf(1792785600000L), aggregate.getSelectExpiries().get(0).getExpiry());
+    Assert.assertNull(aggregate.getGammaFlip());
+    Assert.assertEquals(Double.valueOf(791.38), aggregate.getBars().get(0).getPutGex());
+    Assert.assertEquals(Double.valueOf(-545.03), aggregate.getCurve().get(0).getTotalGex());
+    Assert.assertNull(response.getItems().get(1).getItems());
+  }
+
+  @Test
+  public void testOptionVolumeDistribution() {
+    mockResponse(JSON.parse("[{\"symbol\":\"AAPL\",\"expiry\":1792785600000,\"periodTag\":\"week\","
+        + "\"allExpiries\":[{\"symbol\":\"AAPL\",\"expiry\":1792785600000,\"isAdjustedOption\":true}],"
+        + "\"items\":[[{\"strike\":\"240.0\",\"right\":\"call\",\"volume\":0,\"openInt\":8300},"
+        + "{\"strike\":\"240.0\",\"right\":\"put\",\"volume\":980,\"openInt\":6100}]]}]"));
+    OptionExpiryAnalysisQuery query = new OptionExpiryAnalysisQuery("AAPL");
+    query.setPeriod(OptionAnalysisPeriod.FIFTY_TWO_WEEK);
+    query.setDefaultExpiryOrder(1);
+    query.setIncludeExpiryDates(true);
+    query.setDelay(false);
+
+    OptionVolumeDistributionResponse response = client.execute(
+        OptionVolumeDistributionRequest.newRequest(Collections.singletonList(query)).withDelay(false));
+
+    assertOptionAnalyticsRequest("option_volume_distribution", "{\"delay\":false,\"items\":[{\"symbol\":\"AAPL\","
+        + "\"period\":\"52week\",\"default_expiry_order\":1,\"include_expiry_dates\":true,\"delay\":false}]}");
+    Assert.assertTrue(response.isSuccess());
+    OptionVolumeDistributionItem result = response.getItems().get(0);
+    Assert.assertEquals("week", result.getPeriodTag());
+    Assert.assertEquals(Boolean.TRUE, result.getAllExpiries().get(0).getIsAdjustedOption());
+    List<OptionVolumeDistributionItem.Entry> group = result.getItems().get(0);
+    Assert.assertEquals(2, group.size());
+    Assert.assertEquals("call", group.get(0).getRight());
+    Assert.assertEquals(Integer.valueOf(0), group.get(0).getVolume());
+    Assert.assertEquals("put", group.get(1).getRight());
+    Assert.assertEquals(Integer.valueOf(6100), group.get(1).getOpenInt());
+  }
+
+  @Test
+  public void testOptionMaxPain() {
+    mockResponse(JSON.parse("[{\"symbol\":\"AAPL\",\"expiry\":1792785600000,\"maxPainStrike\":\"240.0\","
+        + "\"bars\":[{\"strike\":\"240.0\",\"callPayout\":120000.0,\"putPayout\":80000.0,"
+        + "\"totalPayout\":200000.0}]}]"));
+    OptionExpiryAnalysisQuery query = new OptionExpiryAnalysisQuery("AAPL");
+    query.setExpiry(1792785600000L);
+
+    OptionMaxPainResponse response = client.execute(OptionMaxPainRequest.newRequest(Collections.singletonList(query)));
+
+    assertOptionAnalyticsRequest("option_max_pain", "{\"items\":[{\"symbol\":\"AAPL\",\"expiry\":1792785600000}]}");
+    Assert.assertTrue(response.isSuccess());
+    Assert.assertEquals("240.0", response.getItems().get(0).getMaxPainStrike());
+    Assert.assertEquals(Double.valueOf(200000.0), response.getItems().get(0).getBars().get(0).getTotalPayout());
+    Assert.assertNull(response.getItems().get(0).getAllExpiries());
+  }
+
+  private void assertOptionAnalyticsRequest(String method, String expectedBizContent) {
+    ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+    httpUtilsMock.verify(() -> HttpUtils.postForResult(anyString(), body.capture(), nullable(String.class), anyInt()));
+    JSONObject params = JSON.parseObject(body.getValue());
+    Assert.assertEquals(method, params.getString("method"));
+    Assert.assertEquals("1.0", params.getString("version"));
+    Assert.assertEquals(JSON.parseObject(expectedBizContent), JSON.parseObject(params.getString("biz_content")));
+  }
 
   @Test
   public void testRealTimeQuoteWithOvernightTrading() {

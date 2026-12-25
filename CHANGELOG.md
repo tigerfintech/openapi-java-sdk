@@ -1,3 +1,9 @@
+## 2.7.8 (2026-12-25)
+
+### New
+
+- 新增 `OptionGexRequest`、`OptionVolumeDistributionRequest`、`OptionMaxPainRequest`，支持查询美股期权 GEX、成交量与持仓量分布及 Max Pain，返回类型化响应。
+
 ## 2.7.7 (2026-12-04)
 
 ### New
