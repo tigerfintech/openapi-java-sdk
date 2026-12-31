@@ -62,7 +62,7 @@ TigerOpen Java SDK 是老虎证券开放平台的官方 Java SDK，为个人开�
 <dependency>
     <groupId>io.github.tigerbrokers</groupId>
     <artifactId>openapi-java-sdk</artifactId>
-    <version>2.7.8</version>
+    <version>2.8.0</version>
 </dependency>
 ```
 
@@ -348,6 +348,65 @@ if (response.isSuccess()) {
 
 更多示例代码请参考 [src/test/java/](src/test/java/) 目录。
 
+本地开发中的 MOO/MOC 与条件订单示例：
+
+```java
+import com.tigerbrokers.stock.openapi.client.https.domain.contract.item.ContractItem;
+import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OrderConditionModel;
+import com.tigerbrokers.stock.openapi.client.https.request.trade.QueryOrderRequest;
+import com.tigerbrokers.stock.openapi.client.https.request.trade.TradeOrderPreviewRequest;
+import com.tigerbrokers.stock.openapi.client.https.request.trade.TradeOrderRequest;
+import com.tigerbrokers.stock.openapi.client.struct.enums.ActionType;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionType;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionOperator;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionConjunction;
+import com.tigerbrokers.stock.openapi.client.struct.enums.TradingSessionType;
+import com.tigerbrokers.stock.openapi.client.util.builder.AccountParamBuilder;
+import java.util.Collections;
+
+String account = System.getenv("TIGER_ACCOUNT");
+ContractItem contract = ContractItem.buildStockContract("AAPL", "USD");
+TradeOrderRequest moo = TradeOrderRequest.buildMOOOrder(account, contract, ActionType.BUY, 1);
+TradeOrderPreviewRequest moc = TradeOrderPreviewRequest.buildMOCOrder(
+    account, contract, ActionType.BUY, 1L, 0);
+
+OrderConditionModel condition = new OrderConditionModel();
+condition.setId(1);                     // 分组 ID，与数组位置和合约 ID 分开
+condition.setType(OrderConditionType.PRICE);
+condition.setValue("100.0000");         // 保留字符串精度
+condition.setOperator(OrderConditionOperator.GE);
+condition.setConjunction(OrderConditionConjunction.AND);
+condition.setContractId(Long.valueOf(System.getenv("TIGER_CONDITION_CONTRACT_ID")));
+condition.setTradingSessionType(TradingSessionType.RTH);
+
+int triggerCount = 3;                  // 调用方显式指定；创建和创建预览使用相同次数
+TradeOrderRequest place = TradeOrderRequest.buildLimitOrder(account, contract, ActionType.BUY, 1, 50.0)
+    .setConditions(Collections.singletonList(condition)).setTriggerCount(triggerCount);
+TradeOrderPreviewRequest preview = TradeOrderPreviewRequest.buildLimitOrder(
+    account, contract, ActionType.BUY, 1, 50.0)
+    .setConditions(Collections.singletonList(condition)).setTriggerCount(triggerCount);
+
+QueryOrderRequest query = new QueryOrderRequest().setIsConditionalOrder(Boolean.FALSE);
+query.setBizContent(AccountParamBuilder.instance().account(account).limit(10).buildJson());
+```
+
+MOO/MOC 工厂设置 DAY、RTH 和 outsideRth=false，通用 setter 仍接受调用方显式参数；是否可提交仍由交易规则决定。
+条件请求只包含七字段；响应的 `conditions[].contractInfo` 保留八个可空字符串。
+普通条件改单显式提交目标 conditions，次数留空；查询过滤可省略或设为 false/true。
+示例只构造请求，真实交易接口联调另行执行。
+
+离线检查执行 `mvn test`，默认排除集成类。订单工厂与请求字段的回归用例见
+[TradeOrderFactoryTest](src/test/java/com/tigerbrokers/stock/openapi/client/https/request/trade/TradeOrderFactoryTest.java)
+与 [TradeRequestTest](src/test/java/com/tigerbrokers/stock/openapi/client/https/request/trade/TradeRequestTest.java)。
+这两类用例验证请求构造和序列化，不代表真实交易接口已经验证通过。
+端到端场景见
+[ConditionOrderIntegrationTest](src/test/java/com/tigerbrokers/stock/openapi/client/trade/ConditionOrderIntegrationTest.java)：
+MOO/MOC 拍卖预览（只读），条件单创建、查询、改单与撤单（写操作）。
+集成类使用 `test.integ` 开关和 JUnit Category；配置、账户、服务地址及订单参数均通过系统属性传入。
+只读检查使用 `mvn failsafe:integration-test failsafe:verify -Dtest.integ=true -Dgroups=com.tigerbrokers.stock.openapi.client.testsupport.ReadOnlyApi -DexcludedGroups=com.tigerbrokers.stock.openapi.client.testsupport.WriteApi`；
+写操作使用 `-Dgroups=com.tigerbrokers.stock.openapi.client.testsupport.WriteApi -Dtest.write=true`，并单独开启 `test.integ`。
+不传开关时只验证测试门控；正式版本号与发布安排后续确定。
+
 ## 文档与支持
 
 - [官方 API 文档](https://docs.itigerup.com/docs/prepare-java)
@@ -629,6 +688,25 @@ Both APIs return a `NewsPageItem` via `getNewsPageItem()`:
 ## Examples
 
 More examples are available in the [src/test/java/](src/test/java/) directory.
+
+The MOO/MOC and conditional-order examples above use the existing place, preview and query methods.
+`buildMOOOrder` / `buildMOCOrder` are available on both request classes,
+including their existing integer and scaled-quantity parameter forms.
+`OrderConditionModel` contains only the seven request fields. Supply conditions explicitly; the SDK
+does not assign them to OCA members or attached legs. Set the same explicit `triggerCount` on creation
+and creation preview when needed; do not copy it into modification requests.
+MOO/MOC are available for eligible US STK/FCN orders, subject to trading-session restrictions, and
+are not supported in paper trading.
+`QueryOrderRequest.setIsConditionalOrder` accepts null, false or true.
+Response `conditions[].contractInfo` preserves all eight nullable strings.
+The new integration scenarios use JUnit categories and explicit enable flags; `mvn test` runs offline tests.
+The conditional-order integration tests use the default HTTP timeouts unless
+`-Dtest.trade.conditions.http.timeout.seconds=30` (or another positive value in seconds) is supplied.
+Under the existing integration gate, previews and one ordinary conditional BUY limit order
+run by default. Only the ordinary case tests modification, with a limit of `0.01` USD.
+Multi-condition, OCA, attached, and multi-leg write cases only place, query, and cancel.
+Enable them manually with `-Dtest.trade.conditions.WriteApi=true`, `-Dtest.env=TEST`,
+an explicit QA Gateway and a QA account. Do not set the write option in scheduled jobs.
 
 ## Documentation & Support
 

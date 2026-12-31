@@ -14,6 +14,10 @@ import org.junit.Test;
 
 public class ContractOrderCapabilitiesTest {
 
+  private static final String CONDITIONAL_FIELDS =
+      "\"contractId\":2030,\"conditionalOrderSupported\":true,"
+          + "\"availableConditionalOrderTypes\":[\"LMT\",\"MKT\",\"FUTURE_ORDER_TYPE\"],";
+
   private static final String CAPABILITIES = "["
       + "{\"orderType\":\"LMT\",\"timeInForce\":\"DAY\",\"tradingSessionType\":\"PRE_RTH_POST\"},"
       + "{\"orderType\":\"LMT\",\"timeInForce\":\"GTC\",\"tradingSessionType\":\"PRE_RTH_POST\"},"
@@ -25,10 +29,17 @@ public class ContractOrderCapabilitiesTest {
   @Test
   public void parsesSingleContractCapabilitiesWithCamelCaseFields() {
     ContractResponse response = parseSingle("{\"symbol\":\"AAPL\",\"secType\":\"OPT\","
-        + "\"orderCapabilities\":" + CAPABILITIES + "}");
+        + CONDITIONAL_FIELDS + "\"orderCapabilities\":" + CAPABILITIES + "}");
 
     ContractItem item = response.getItem();
     assertEquals("AAPL", item.getSymbol());
+    assertEquals(Integer.valueOf(2030), item.getContractId());
+    assertEquals(Boolean.TRUE, item.getConditionalOrderSupported());
+    assertEquals("FUTURE_ORDER_TYPE", item.getAvailableConditionalOrderTypes().get(2));
+    JSONObject json = serialized(item);
+    assertEquals(Boolean.TRUE, json.getBoolean("conditionalOrderSupported"));
+    assertEquals(JSON.parseArray("[\"LMT\",\"MKT\",\"FUTURE_ORDER_TYPE\"]"),
+        json.getJSONArray("availableConditionalOrderTypes"));
     assertNotNull(item.getOrderCapabilities());
     assertEquals(6, item.getOrderCapabilities().size());
     OrderCapabilityItem capability = item.getOrderCapabilities().get(0);
@@ -41,10 +52,15 @@ public class ContractOrderCapabilitiesTest {
 
   @Test
   public void parsesCapabilitiesInBatchContractResponses() {
-    ContractsResponse response = parseBatch("{\"symbol\":\"AAPL\",\"orderCapabilities\":"
+    ContractsResponse response = parseBatch("{\"symbol\":\"AAPL\"," + CONDITIONAL_FIELDS + "\"orderCapabilities\":"
         + CAPABILITIES + "},{\"symbol\":\"MSFT\"}");
 
     assertEquals(2, response.getItems().size());
+    assertEquals(Integer.valueOf(2030), response.getItems().get(0).getContractId());
+    assertEquals(Boolean.TRUE, response.getItems().get(0).getConditionalOrderSupported());
+    assertEquals(3, response.getItems().get(0).getAvailableConditionalOrderTypes().size());
+    assertNull(response.getItems().get(1).getConditionalOrderSupported());
+    assertNull(response.getItems().get(1).getAvailableConditionalOrderTypes());
     assertEquals(6, response.getItems().get(0).getOrderCapabilities().size());
     assertEquals("RTH", response.getItems().get(0).getOrderCapabilities().get(5).getTradingSessionType());
     assertNull(response.getItems().get(1).getOrderCapabilities());
@@ -64,30 +80,43 @@ public class ContractOrderCapabilitiesTest {
   @Test
   public void absentOrNullCapabilitiesRemainNullForLegacyResponses() {
     for (String data : new String[]{"{\"symbol\":\"AAPL\"}",
-        "{\"symbol\":\"AAPL\",\"orderCapabilities\":null}"}) {
+        "{\"symbol\":\"AAPL\",\"orderCapabilities\":null,\"contractId\":null,"
+            + "\"conditionalOrderSupported\":null,\"availableConditionalOrderTypes\":null}"}) {
       ContractItem single = parseSingle(data).getItem();
       ContractItem batch = parseBatch(data).getItems().get(0);
 
       assertEquals("AAPL", single.getSymbol());
-      assertNull(single.getOrderCapabilities());
-      assertNull(batch.getOrderCapabilities());
-      assertFalse(serialized(single).containsKey("orderCapabilities"));
-      assertFalse(serialized(batch).containsKey("orderCapabilities"));
+      for (ContractItem item : new ContractItem[]{single, batch}) {
+        assertNull(item.getContractId());
+        assertNull(item.getOrderCapabilities());
+        assertNull(item.getConditionalOrderSupported());
+        assertNull(item.getAvailableConditionalOrderTypes());
+        JSONObject json = serialized(item);
+        assertFalse(json.containsKey("orderCapabilities"));
+        assertFalse(json.containsKey("conditionalOrderSupported"));
+        assertFalse(json.containsKey("availableConditionalOrderTypes"));
+      }
     }
   }
 
   @Test
   public void preservesEmptyCapabilities() {
-    String data = "{\"symbol\":\"AAPL\",\"orderCapabilities\":[]}";
+    String data = "{\"symbol\":\"AAPL\",\"orderCapabilities\":[],"
+        + "\"conditionalOrderSupported\":false,\"availableConditionalOrderTypes\":[]}";
     ContractItem single = parseSingle(data).getItem();
     ContractItem batch = parseBatch(data).getItems().get(0);
 
-    assertNotNull(single.getOrderCapabilities());
-    assertTrue(single.getOrderCapabilities().isEmpty());
-    assertNotNull(batch.getOrderCapabilities());
-    assertTrue(batch.getOrderCapabilities().isEmpty());
-    assertEquals(JSON.parseArray("[]"), serialized(single).getJSONArray("orderCapabilities"));
-    assertEquals(JSON.parseArray("[]"), serialized(batch).getJSONArray("orderCapabilities"));
+    for (ContractItem item : new ContractItem[]{single, batch}) {
+      assertNotNull(item.getOrderCapabilities());
+      assertTrue(item.getOrderCapabilities().isEmpty());
+      assertEquals(Boolean.FALSE, item.getConditionalOrderSupported());
+      assertNotNull(item.getAvailableConditionalOrderTypes());
+      assertTrue(item.getAvailableConditionalOrderTypes().isEmpty());
+      JSONObject json = serialized(item);
+      assertEquals(JSON.parseArray("[]"), json.getJSONArray("orderCapabilities"));
+      assertEquals(Boolean.FALSE, json.getBoolean("conditionalOrderSupported"));
+      assertEquals(JSON.parseArray("[]"), json.getJSONArray("availableConditionalOrderTypes"));
+    }
   }
 
   private ContractResponse parseSingle(String data) {

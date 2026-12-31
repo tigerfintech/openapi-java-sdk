@@ -252,6 +252,14 @@ public class AccountParamBuilder {
     return this;
   }
 
+  /** Optional order-query filter. Explicit false is retained. */
+  public AccountParamBuilder isConditionalOrder(Boolean isConditionalOrder) {
+    if (isConditionalOrder != null) {
+      paramMap.put("is_conditional_order", isConditionalOrder);
+    }
+    return this;
+  }
+
   /**
    * only for QuerySingleOrderRequest
    * @param isShowCharges

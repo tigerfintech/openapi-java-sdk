@@ -1,5 +1,7 @@
 package com.tigerbrokers.stock.openapi.client.https.request.trade;
 
+import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.serializer.SerializerFeature;
 import com.tigerbrokers.stock.openapi.client.https.domain.ApiModel;
 import com.tigerbrokers.stock.openapi.client.https.request.TigerCommonRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.TigerRequest;
@@ -12,6 +14,30 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 public class QueryOrderRequest extends TigerCommonRequest implements TigerRequest<BatchOrderResponse> {
+
+  private Boolean isConditionalOrder;
+
+  /** Optional filter; null preserves the caller's original biz_content. */
+  public QueryOrderRequest setIsConditionalOrder(Boolean isConditionalOrder) {
+    this.isConditionalOrder = isConditionalOrder;
+    return this;
+  }
+
+  public Boolean getIsConditionalOrder() {
+    return isConditionalOrder;
+  }
+
+  @Override
+  public String getBizContent() {
+    if (isConditionalOrder == null) {
+      return super.getBizContent();
+    }
+    String origin = super.getBizContent();
+    JSONObject params = origin == null || origin.isEmpty()
+        ? new JSONObject() : JSONObject.parseObject(origin);
+    params.put("is_conditional_order", isConditionalOrder);
+    return JSONObject.toJSONString(params, SerializerFeature.WriteEnumUsingToString);
+  }
 
   public QueryOrderRequest() {
     this(MethodName.ORDERS);

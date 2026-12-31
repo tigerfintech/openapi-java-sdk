@@ -251,7 +251,31 @@ public class TradeOrderModel extends ApiModel {
   @JSONField(name = "end_time")
   private Long endTime;
 
+  /** Conditions explicitly supplied for creation, preview or ordinary modification. */
+  @JSONField(name = "conditions")
+  private List<OrderConditionModel> conditions;
+
+  /** Optional trigger count for creation and PLACE preview; no default is supplied. */
+  @JSONField(name = "trigger_count")
+  private Integer triggerCount;
+
   public TradeOrderModel() {
+  }
+
+  public List<OrderConditionModel> getConditions() {
+    return conditions;
+  }
+
+  public void setConditions(List<OrderConditionModel> conditions) {
+    this.conditions = conditions;
+  }
+
+  public Integer getTriggerCount() {
+    return triggerCount;
+  }
+
+  public void setTriggerCount(Integer triggerCount) {
+    this.triggerCount = triggerCount;
   }
 
   public Long getId() {
@@ -744,7 +768,11 @@ public class TradeOrderModel extends ApiModel {
         ", stopLossTrailingAmount=" + stopLossTrailingAmount +
         ", comboType=" + comboType +
         ", cashAmount=" + cashAmount +
-        ", ocaOrders=" + ocaOrders == null ? "" : JSONObject.toJSONString(ocaOrders, SerializerFeature.WriteEnumUsingToString) +
+        ", conditions=" + conditions +
+        ", triggerCount=" + triggerCount +
+        ", ocaOrders=" + (ocaOrders == null
+            ? ""
+            : JSONObject.toJSONString(ocaOrders, SerializerFeature.WriteEnumUsingToString)) +
         '}';
   }
 }

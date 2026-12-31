@@ -7,6 +7,7 @@ import com.tigerbrokers.stock.openapi.client.https.domain.ApiModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.contract.item.ContractItem;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.item.ContractLeg;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.TradeOrderModel;
+import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OrderConditionModel;
 import com.tigerbrokers.stock.openapi.client.https.request.TigerCommonRequest;
 import com.tigerbrokers.stock.openapi.client.https.request.TigerRequest;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.TradeOrderPreviewResponse;
@@ -50,6 +51,60 @@ public class TradeOrderPreviewRequest extends TigerCommonRequest implements Tige
     TradeOrderModel tradeOrderModel = buildTradeOrderModel(account, contract, action, quantity, quantityScale);
     tradeOrderModel.setOrderType(OrderType.MKT);
     return newRequest(tradeOrderModel);
+  }
+
+  /** Build a native MOO request using DAY and regular trading hours. */
+  public static TradeOrderPreviewRequest buildMOOOrder(ContractItem contract,
+      ActionType action, Integer quantity) {
+    return buildMOOOrder(ClientConfig.DEFAULT_CONFIG.defaultAccount, contract, action, quantity);
+  }
+
+  public static TradeOrderPreviewRequest buildMOOOrder(String account, ContractItem contract,
+      ActionType action, Integer quantity) {
+    return buildMOOOrder(account, contract, action, convertToLong(quantity), null);
+  }
+
+  public static TradeOrderPreviewRequest buildMOOOrder(ContractItem contract,
+      ActionType action, Long quantity, Integer quantityScale) {
+    return buildMOOOrder(ClientConfig.DEFAULT_CONFIG.defaultAccount,
+        contract, action, quantity, quantityScale);
+  }
+
+  public static TradeOrderPreviewRequest buildMOOOrder(String account, ContractItem contract,
+      ActionType action, Long quantity, Integer quantityScale) {
+    return buildMarketAuctionOrder(account, contract, action, quantity, quantityScale, OrderType.MOO);
+  }
+
+  /** Build a native MOC request using DAY and regular trading hours. */
+  public static TradeOrderPreviewRequest buildMOCOrder(ContractItem contract,
+      ActionType action, Integer quantity) {
+    return buildMOCOrder(ClientConfig.DEFAULT_CONFIG.defaultAccount, contract, action, quantity);
+  }
+
+  public static TradeOrderPreviewRequest buildMOCOrder(String account, ContractItem contract,
+      ActionType action, Integer quantity) {
+    return buildMOCOrder(account, contract, action, convertToLong(quantity), null);
+  }
+
+  public static TradeOrderPreviewRequest buildMOCOrder(ContractItem contract,
+      ActionType action, Long quantity, Integer quantityScale) {
+    return buildMOCOrder(ClientConfig.DEFAULT_CONFIG.defaultAccount,
+        contract, action, quantity, quantityScale);
+  }
+
+  public static TradeOrderPreviewRequest buildMOCOrder(String account, ContractItem contract,
+      ActionType action, Long quantity, Integer quantityScale) {
+    return buildMarketAuctionOrder(account, contract, action, quantity, quantityScale, OrderType.MOC);
+  }
+
+  private static TradeOrderPreviewRequest buildMarketAuctionOrder(String account, ContractItem contract,
+      ActionType action, Long quantity, Integer quantityScale, OrderType orderType) {
+    TradeOrderModel model = buildTradeOrderModel(account, contract, action, quantity, quantityScale);
+    model.setOrderType(orderType);
+    model.setTimeInForce(TimeInForce.DAY);
+    model.setTradingSessionType(TradingSessionType.RTH);
+    model.setOutsideRth(Boolean.FALSE);
+    return newRequest(model);
   }
 
   public static TradeOrderPreviewRequest buildLimitOrder(ContractItem contract,
@@ -444,6 +499,17 @@ public class TradeOrderPreviewRequest extends TigerCommonRequest implements Tige
   public TradeOrderPreviewRequest setOrderId(Integer orderId) {
     TradeOrderModel model = (TradeOrderModel) getApiModel();
     model.setOrderId(orderId);
+    return this;
+  }
+
+  public TradeOrderPreviewRequest setConditions(List<OrderConditionModel> conditions) {
+    ((TradeOrderModel) getApiModel()).setConditions(conditions);
+    return this;
+  }
+
+  /** Set the explicit creation/PLACE preview count. Leave unset for modification. */
+  public TradeOrderPreviewRequest setTriggerCount(Integer triggerCount) {
+    ((TradeOrderModel) getApiModel()).setTriggerCount(triggerCount);
     return this;
   }
 

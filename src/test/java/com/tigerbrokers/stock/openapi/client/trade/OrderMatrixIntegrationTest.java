@@ -227,6 +227,10 @@ public class OrderMatrixIntegrationTest {
    *     caller; otherwise a human-readable skip reason.
    */
   private static String classifyFailure(String msg, String market, String context) {
+    return classifyFailure(msg, market, context, client);
+  }
+
+  static String classifyFailure(String msg, String market, String context, TigerHttpClient client) {
     // Order-type/parameter restrictions are checked before HOURS_ERROR_PATTERNS
     // and deliberately never validated against live market status — see that
     // field's javadoc for why an open market cannot disprove them.
@@ -391,6 +395,10 @@ public class OrderMatrixIntegrationTest {
     // 3. Cancel, tolerating terminal-state race.
     cancelTolerant(orderId, context);
     return true;
+  }
+
+  static boolean isTerminalOrderError(String message) {
+    return matches(message, TERMINAL_ORDER_PATTERNS);
   }
 
   private void cancelTolerant(long orderId, String context) {
