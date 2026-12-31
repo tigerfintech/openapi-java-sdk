@@ -1,6 +1,10 @@
 package com.tigerbrokers.stock.openapi.client.https.request.trade;
 
 import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
+import com.tigerbrokers.stock.openapi.client.https.domain.contract.item.ContractItem;
+import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OrderConditionModel;
+import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.TradeOrderModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.AggregateAssetModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.DepositWithdrawModel;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.EstimateTradableQuantityModel;
@@ -36,6 +40,10 @@ import com.tigerbrokers.stock.openapi.client.https.response.trade.SegmentFundRes
 import com.tigerbrokers.stock.openapi.client.https.response.trade.SegmentFundsResponse;
 import com.tigerbrokers.stock.openapi.client.https.response.trade.SingleOrderResponse;
 import com.tigerbrokers.stock.openapi.client.struct.enums.ActionType;
+import com.tigerbrokers.stock.openapi.client.struct.enums.TradingSessionType;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionConjunction;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionOperator;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionType;
 import com.tigerbrokers.stock.openapi.client.struct.enums.AssetQuoteType;
 import com.tigerbrokers.stock.openapi.client.struct.enums.Currency;
 import com.tigerbrokers.stock.openapi.client.struct.enums.MethodName;
@@ -51,6 +59,69 @@ import org.junit.Test;
 
 public class TradeRequestTest {
   private static final String ACCOUNT = "testAccount";
+
+  @Test
+  public void testConditionalOrderRequestFields() {
+    OrderConditionModel condition = new OrderConditionModel();
+    condition.setId(1);
+    condition.setType(OrderConditionType.PRICE);
+    condition.setValue("100.0000");
+    condition.setOperator(OrderConditionOperator.GE);
+    condition.setConjunction(OrderConditionConjunction.AND);
+    condition.setContractId(9007199254740993L);
+    condition.setTradingSessionType(TradingSessionType.RTH);
+    TradeOrderRequest request = TradeOrderRequest.buildLimitOrder(
+        ACCOUNT,
+        ContractItem.buildStockContract("AAPL", "USD"),
+        ActionType.BUY,
+        1,
+        10.0
+    );
+    TradeOrderModel model = (TradeOrderModel) request.getApiModel();
+    Assert.assertFalse(JSON.parseObject(JSON.toJSONString(model)).containsKey("conditions"));
+    request.setConditions(Collections.singletonList(condition)).setTriggerCount(1);
+    JSONObject params = JSON.parseObject(JSON.toJSONString(model));
+    Assert.assertEquals(1, params.getIntValue("trigger_count"));
+    Assert.assertEquals(
+        JSON.parseObject("{\"id\":1,\"type\":\"PRICE\",\"value\":\"100.0000\","
+            + "\"operator\":\"GE\",\"conjunction\":\"AND\",\"contract_id\":9007199254740993,"
+            + "\"trading_session_type\":\"RTH\"}"),
+        params.getJSONArray("conditions").getJSONObject(0)
+    );
+    request.setConditions(Collections.emptyList());
+    Assert.assertTrue(JSON.parseObject(JSON.toJSONString(model)).getJSONArray("conditions").isEmpty());
+  }
+
+  @Test
+  public void testConditionPreviewAndModifyParameters() {
+    OrderConditionModel condition = new OrderConditionModel();
+    condition.setId(1);
+    condition.setType(OrderConditionType.PRICE);
+    condition.setValue("100");
+    condition.setOperator(OrderConditionOperator.GE);
+    TradeOrderPreviewRequest preview = TradeOrderPreviewRequest.buildLimitOrder(
+        ACCOUNT,
+        ContractItem.buildStockContract("AAPL", "USD"),
+        ActionType.BUY,
+        1,
+        10.0
+    ).setConditions(Collections.singletonList(condition)).setTriggerCount(1);
+    JSONObject params = JSON.parseObject(JSON.toJSONString(preview.getApiModel()));
+    Assert.assertEquals(1, params.getIntValue("trigger_count"));
+    Assert.assertEquals("PRICE", params.getJSONArray("conditions").getJSONObject(0).getString("type"));
+    TradeOrderRequest modify = TradeOrderRequest.buildLimitOrder(
+        ACCOUNT,
+        ContractItem.buildStockContract("AAPL", "USD"),
+        ActionType.BUY,
+        1,
+        11.0
+    ).setConditions(Collections.singletonList(condition));
+    modify.setApiMethodName(MethodName.MODIFY_ORDER);
+    ((TradeOrderModel) modify.getApiModel()).setId(123L);
+    JSONObject modified = JSON.parseObject(JSON.toJSONString(modify.getApiModel()));
+    Assert.assertEquals(params.getJSONArray("conditions"), modified.getJSONArray("conditions"));
+    Assert.assertFalse(modified.containsKey("trigger_count"));
+  }
 
   @Test public void testAggregateAssetRequest() {
     Assert.assertEquals(MethodName.AGGREGATE_ASSETS, new AggregateAssetRequest().getApiMethodName());
@@ -284,6 +355,13 @@ public class TradeRequestTest {
     Assert.assertEquals(BatchOrderResponse.class, new QueryOrderRequest().getResponseClass());
     QueryOrderRequest customMethod = new QueryOrderRequest(MethodName.FILLED_ORDERS);
     Assert.assertEquals(MethodName.FILLED_ORDERS, customMethod.getApiMethodName());
+    QueryOrderRequest request = new QueryOrderRequest();
+    request.setBizContent("{\"account\":\"testAccount\"}");
+    Assert.assertFalse(JSON.parseObject(request.getBizContent()).containsKey("is_conditional_order"));
+    for (Boolean value : Arrays.asList(false, true)) {
+      Assert.assertEquals(value, JSON.parseObject(request.setIsConditionalOrder(value).getBizContent())
+          .getBoolean("is_conditional_order"));
+    }
   }
   @Test(expected = UnsupportedOperationException.class) public void testQueryOrderRequestSetApiModelThrows() {
     new QueryOrderRequest().setApiModel(null);

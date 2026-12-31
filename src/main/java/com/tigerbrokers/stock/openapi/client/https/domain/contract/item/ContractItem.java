@@ -69,6 +69,9 @@ public class ContractItem extends ApiModel {
   /** Supported order combinations; null when the server provides no special capabilities. */
   private List<OrderCapabilityItem> orderCapabilities;
 
+  private Boolean conditionalOrderSupported;
+  private List<String> availableConditionalOrderTypes;
+
   public Integer getContractId() {
     return contractId;
   }
@@ -434,6 +437,22 @@ public class ContractItem extends ApiModel {
     this.orderCapabilities = orderCapabilities;
   }
 
+  public Boolean getConditionalOrderSupported() {
+    return conditionalOrderSupported;
+  }
+
+  public void setConditionalOrderSupported(Boolean conditionalOrderSupported) {
+    this.conditionalOrderSupported = conditionalOrderSupported;
+  }
+
+  public List<String> getAvailableConditionalOrderTypes() {
+    return availableConditionalOrderTypes;
+  }
+
+  public void setAvailableConditionalOrderTypes(List<String> availableConditionalOrderTypes) {
+    this.availableConditionalOrderTypes = availableConditionalOrderTypes;
+  }
+
   @Override
   public String toString() {
     return "ContractItem{" +
@@ -475,6 +494,8 @@ public class ContractItem extends ApiModel {
             ", isEtf=" + isEtf +
             ", etfLeverage=" + etfLeverage +
             ", orderCapabilities=" + orderCapabilities +
+            ", conditionalOrderSupported=" + conditionalOrderSupported +
+            ", availableConditionalOrderTypes=" + availableConditionalOrderTypes +
             '}';
   }
 

@@ -5,7 +5,10 @@ import com.alibaba.fastjson.JSONObject;
 import com.alibaba.fastjson.serializer.SerializerFeature;
 import com.tigerbrokers.stock.openapi.client.https.domain.contract.item.ContractItem;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.TradeOrderModel;
+import com.tigerbrokers.stock.openapi.client.https.domain.trade.model.OrderConditionModel;
 import com.tigerbrokers.stock.openapi.client.struct.enums.ActionType;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionOperator;
+import com.tigerbrokers.stock.openapi.client.struct.enums.OrderConditionType;
 import com.tigerbrokers.stock.openapi.client.struct.enums.OrderType;
 import com.tigerbrokers.stock.openapi.client.https.domain.trade.item.ContractLeg;
 import com.tigerbrokers.stock.openapi.client.struct.TagValue;
@@ -694,5 +697,71 @@ public class TradeOrderFactoryTest {
   @Test(expected = IllegalArgumentException.class)
   public void testBuildTradeOrderModel_nullContract() {
     TradeOrderRequest.buildMarketOrder(ACCOUNT, null, ActionType.BUY, 100);
+  }
+
+  @Test
+  public void testAuctionOrderDefaults() {
+    for (OrderType type : Arrays.asList(OrderType.MOO, OrderType.MOC)) {
+      TradeOrderRequest order = type == OrderType.MOO
+          ? TradeOrderRequest.buildMOOOrder(ACCOUNT, STOCK, ActionType.BUY, 1)
+          : TradeOrderRequest.buildMOCOrder(ACCOUNT, STOCK, ActionType.BUY, 1);
+      TradeOrderPreviewRequest preview = type == OrderType.MOO
+          ? TradeOrderPreviewRequest.buildMOOOrder(ACCOUNT, STOCK, ActionType.BUY, 1)
+          : TradeOrderPreviewRequest.buildMOCOrder(ACCOUNT, STOCK, ActionType.BUY, 1);
+      for (TradeOrderModel model : Arrays.asList(
+          (TradeOrderModel) order.getApiModel(),
+          (TradeOrderModel) preview.getApiModel()
+      )) {
+        Assert.assertEquals(type, model.getOrderType());
+        Assert.assertEquals(TimeInForce.DAY, model.getTimeInForce());
+        Assert.assertEquals(TradingSessionType.RTH, model.getTradingSessionType());
+        Assert.assertEquals(Boolean.FALSE, model.getOutsideRth());
+      }
+    }
+  }
+
+  @Test
+  public void testConditionsWithOcaAndAttachedParameters() {
+    OrderConditionModel condition = new OrderConditionModel();
+    condition.setId(1);
+    condition.setType(OrderConditionType.PRICE);
+    condition.setValue("100");
+    condition.setOperator(OrderConditionOperator.GE);
+    TradeOrderRequest oca = TradeOrderRequest.buildOCABracketsOrder(
+        ACCOUNT,
+        STOCK,
+        ActionType.SELL,
+        1L,
+        null,
+        150.0,
+        TimeInForce.DAY,
+        false,
+        90.0,
+        89.0,
+        TimeInForce.DAY,
+        false
+    );
+    ((TradeOrderModel) oca.getApiModel()).getOcaOrders().get(0)
+        .setConditions(Collections.singletonList(condition));
+    ((TradeOrderModel) oca.getApiModel()).getOcaOrders().get(0).setTriggerCount(1);
+    JSONObject params = JSON.parseObject(JSON.toJSONString(oca.getApiModel()));
+    Assert.assertEquals(
+        "PRICE",
+        params.getJSONArray("oca_orders").getJSONObject(0)
+            .getJSONArray("conditions").getJSONObject(0).getString("type")
+    );
+    Assert.assertEquals(1,
+        params.getJSONArray("oca_orders").getJSONObject(0).getIntValue("trigger_count"));
+    Assert.assertFalse(params.getJSONArray("oca_orders").getJSONObject(1).containsKey("conditions"));
+    Assert.assertFalse(params.getJSONArray("oca_orders").getJSONObject(1).containsKey("trigger_count"));
+
+    TradeOrderRequest attached = TradeOrderRequest.buildLimitOrder(
+        ACCOUNT, STOCK, ActionType.BUY, 1, 10.0
+    ).setConditions(Collections.singletonList(condition));
+    TradeOrderRequest.addProfitTakerOrder(attached, 150.0, TimeInForce.DAY, false);
+    params = JSON.parseObject(JSON.toJSONString(attached.getApiModel()));
+    Assert.assertEquals("PRICE", params.getJSONArray("conditions").getJSONObject(0).getString("type"));
+    Assert.assertEquals("PROFIT", params.getString("attach_type"));
+    Assert.assertEquals(Double.valueOf(150.0), params.getDouble("profit_taker_price"));
   }
 }

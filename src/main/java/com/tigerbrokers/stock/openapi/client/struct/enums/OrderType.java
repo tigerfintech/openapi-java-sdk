@@ -15,6 +15,8 @@ public enum OrderType {
   TWAP("TWAP", "Time Weighted Average Price"),
   VWAP("VWAP", "Volume Weighted Average Price"),
   ICEBERG("ICEBERG", "Iceberg Order"),
+  MOO("MOO", "Market On Open Order"),
+  MOC("MOC", "Market On Close Order"),
   ;
 
   private String type;

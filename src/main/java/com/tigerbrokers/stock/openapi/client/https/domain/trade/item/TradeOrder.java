@@ -55,6 +55,10 @@ public class TradeOrder implements Serializable {
   private Double realizedPnl;
   private String remark;
   private String triggerStatus;
+  /** Current conditions, including their response-only contract details. */
+  private List<OrderConditionItem> conditions;
+  /** Trigger count, optional, returned by the trading system. */
+  private Integer triggerCount;
   /** charge details */
   private List<Charge> charges;
   /** commission discount amount. only for single order query */
@@ -119,6 +123,22 @@ public class TradeOrder implements Serializable {
 
   public void setSymbol(String symbol) {
     this.symbol = symbol;
+  }
+
+  public List<OrderConditionItem> getConditions() {
+    return conditions;
+  }
+
+  public void setConditions(List<OrderConditionItem> conditions) {
+    this.conditions = conditions;
+  }
+
+  public Integer getTriggerCount() {
+    return triggerCount;
+  }
+
+  public void setTriggerCount(Integer triggerCount) {
+    this.triggerCount = triggerCount;
   }
 
   public String getMarket() {

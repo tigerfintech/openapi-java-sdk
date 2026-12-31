@@ -1,3 +1,11 @@
+## 2.8.0 (2026-12-31)
+
+### New
+- 新增 MOO/MOC 订单类型及创建、预览工厂，沿用整数和带精度数量参数；默认 DAY、RTH、outsideRth=false。美股 STK 支持 MOO/MOC，FCN 仅支持 MOC；受交易时段限制，模拟盘不支持。
+- 新增七字段条件请求、显式创建/创建预览触发次数，以及可省略的 Boolean 条件订单查询过滤。
+- 条件请求提供 OrderConditionType、OrderConditionOperator、OrderConditionConjunction 枚举，交易时段复用 TradingSessionType。
+- 订单详情和列表新增当前条件响应及 contractInfo 八个可空字符串，保留合约 ID 与字符串精度；响应合约说明不进入请求。
+
 ## 2.7.8 (2026-12-25)
 
 ### New
